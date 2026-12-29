@@ -20,7 +20,11 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
 mac:
-  target: dmg
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  # Assinatura local, sem certificado da Apple: sem ela o app nem abre em Apple Silicon.
+  identity: '-'
   category: public.app-category.productivity
 linux:
   target: AppImage
