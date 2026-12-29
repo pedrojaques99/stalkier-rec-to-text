@@ -1,0 +1,58 @@
+name: Release
+
+# Monta os instaladores quando uma tag `v*` sobe e deixa a release em RASCUNHO:
+# quem publica é uma pessoa, depois de instalar e abrir o app.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            files: release/*.exe
+          - os: macos-latest
+            files: release/*.dmg
+          - os: ubuntu-latest
+            files: release/*.AppImage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+        env:
+          # Sem certificado por enquanto (ver electron-builder.yml).
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stalkier-${{ matrix.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - run: gh release create "$TAG" files/* --draft --title "$TAG" --generate-notes --repo "$REPO"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
